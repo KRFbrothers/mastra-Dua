@@ -1,0 +1,21 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+.mastra/
+
+# environment files (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# local databases
+*.db
+*.db-*
+*.duckdb
+*.duckdb.wal
+
+# logs / OS
+*.log
+.DS_Store

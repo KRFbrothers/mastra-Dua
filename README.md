@@ -1,15 +1,17 @@
 # mastra-Dua
 
-A minimal [Mastra](https://mastra.ai) TypeScript starter for Dua, using **Google Gemini** through Mastra's built-in model router (`google/gemini-2.5-flash`), with **conversation memory** (LibSQL) and two starter **tools**.
+A minimal [Mastra](https://mastra.ai) TypeScript starter for Dua, using **Google Gemini** through Mastra's built-in model router (`google/gemini-2.5-flash`), with **conversation memory** (LibSQL), two starter **tools**, a specialist **notes agent**, and a multi-step **brief workflow**.
 
 ## Project structure
 
 ```
 src/mastra/
-  index.ts                    # Mastra instance: registers duaAgent + LibSQL storage
-  agents/dua-agent.ts         # Dua agent (Google Gemini) with memory and tools
-  tools/current-time-tool.ts  # Current date/time in any IANA timezone
-  tools/calculator-tool.ts    # Safe math expression evaluator (no eval)
+  index.ts                       # Mastra instance: registers agents, briefWorkflow + LibSQL storage
+  agents/dua-agent.ts            # Dua agent (Google Gemini) with memory and tools
+  agents/notes-agent.ts          # Notes specialist agent (Google Gemini) with memory
+  workflows/brief-workflow.ts    # Two-step workflow: prepare notes -> structured brief
+  tools/current-time-tool.ts     # Current date/time in any IANA timezone
+  tools/calculator-tool.ts       # Safe math expression evaluator (no eval)
 tests/                        # Unit tests (node --test)
 .env.example                  # Placeholders for env vars
 ```
@@ -64,6 +66,30 @@ To use memory from the API, call the agent with a `memory` option containing a `
 | `calculatorTool` | `calculator` | Safely evaluates math expressions with a small recursive-descent parser (no `eval` or `new Function`). Supports `+ - * / %` (modulo), `^`, parentheses, percentages (`18% of 2500`, `250 + 18%`), and `round`, `floor`, `ceil`, `abs`, `sqrt`, `min`, `max`. Invalid expressions return `ok: false` with an error message. |
 
 Both tools are registered on `duaAgent`, and its instructions tell it when to use them.
+
+## Notes agent and brief workflow
+
+**`notesAgent`** (`src/mastra/agents/notes-agent.ts`) is a second, specialist agent powered by `google/gemini-2.5-flash`, with `Memory` (`lastMessages: 20`) and `currentTimeTool`. It focuses on turning messy notes into a clean summary, key takeaways, and prioritized action items.
+
+**`briefWorkflow`** (`src/mastra/workflows/brief-workflow.ts`) is a two-step Mastra workflow built with `createWorkflow` / `createStep`:
+
+- **Input:** `{ rawNotes: string, timezone?: string }` (timezone defaults to `Asia/Kolkata`).
+- **Step 1, `prepare-notes`:** deterministic and offline. It normalizes whitespace, strips bullets, splits the notes into lines, counts lines and words, detects explicit TODO/action lines, and adds the current timestamp in the chosen timezone.
+- **Step 2, `generate-brief`:** calls `notesAgent` with structured output and validates the result.
+- **Output:** `{ summary: string, actionItems: string[], generatedAt: string, wordCount: number }`.
+
+Run it from Mastra Studio (Workflows tab) or from code:
+
+```ts
+import { mastra } from './src/mastra/index.ts';
+
+const workflow = mastra.getWorkflow('briefWorkflow');
+const run = await workflow.createRun();
+const result = await run.start({ inputData: { rawNotes: '- TODO: send budget\nDiscuss pricing' } });
+if (result.status === 'success') console.log(result.result);
+```
+
+Step 2 needs `GOOGLE_GENERATIVE_AI_API_KEY`. The unit tests mock `notesAgent`, so `npm test` runs offline without a key.
 
 ## Changing the model
 

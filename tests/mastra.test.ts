@@ -26,6 +26,14 @@ describe('mastra instance', () => {
     assert.ok(ids.includes('calculator'), 'missing calculator tool: ' + ids.join(','));
   });
 
+  it('registers notesAgent', () => {
+    assert.equal(mastra.getAgent('notesAgent').id, 'notes-agent');
+  });
+
+  it('registers briefWorkflow', () => {
+    assert.equal(mastra.getWorkflow('briefWorkflow').id, 'brief-workflow');
+  });
+
   it('configures storage on the Mastra instance', () => {
     assert.ok(mastra.getStorage(), 'Mastra should have storage configured');
   });
